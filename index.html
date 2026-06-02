@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lectura: Buenas noches Señor</title>
+    <style>
+        :root {
+            --bg-color: #0f172a; /* Azul noche oscuro */
+            --text-color: #f1f5f9;
+            --primary: #38bdf8; /* Azul cielo brillante para botones */
+            --success: #10b981;
+            --fail: #ef4444;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            margin: 0; 
+            background-color: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .main-layout {
+            display: flex;
+            flex: 1;
+            padding: 15px;
+            gap: 15px;
+            overflow: hidden;
+        }
+
+        /* Contenedor del Texto (Estilo Nocturno) */
+        .text-container {
+            flex: 1;
+            background: #1e293b;
+            padding: 30px;
+            border-radius: 20px;
+            border: 2px solid #334155;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #text-to-read {
+            font-size: 1.6rem;
+            line-height: 1.8;
+            color: var(--text-color);
+            margin: 0;
+            white-space: pre-wrap;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        /* Barra de Progreso Vertical */
+        .progress-aside {
+            width: 50px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            background: #334155;
+            border-radius: 25px;
+            position: relative;
+            border: 2px solid #475569;
+        }
+
+        #bar-fill {
+            width: 100%;
+            height: 0%;
+            background: #7dd3fc;
+            border-radius: 25px;
+            transition: height 0.4s ease, background-color 0.3s;
+            box-shadow: 0 0 10px rgba(125, 211, 252, 0.5);
+        }
+
+        .percent-badge {
+            position: absolute;
+            bottom: 10px;
+            background: #1e293b;
+            color: var(--text-color);
+            padding: 5px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 0.8rem;
+            border: 1px solid #475569;
+        }
+
+        /* Controles Inferiores */
+        .footer-controls {
+            padding: 20px;
+            background: #1e293b;
+            border-top: 2px solid #334155;
+            text-align: center;
+        }
+
+        .btn-group {
+            max-width: 500px;
+            margin: 0 auto;
+            display: flex;
+            gap: 12px;
+        }
+
+        button {
+            flex: 1;
+            padding: 18px;
+            border-radius: 12px;
+            border: none;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: 0.2s;
+            text-transform: uppercase;
+        }
+
+        #btn-start { background: var(--primary); color: #0f172a; box-shadow: 0 5px 0 #0284c7; }
+        #btn-stop { background: #64748b; color: white; display: none; box-shadow: 0 5px 0 #334155; }
+        #btn-reload { background: #475569; color: white; display: none; box-shadow: 0 5px 0 #1e293b; }
+        
+        button:active { transform: translateY(4px); box-shadow: none; }
+
+        #status { margin-top: 10px; font-size: 1rem; font-weight: 600; color: #bae6fd; }
+
+        .confetti { position: absolute; font-size: 30px; animation: fall 3s linear forwards; pointer-events: none; z-index: 100; }
+        @keyframes fall { to { transform: translateY(100vh) rotate(360deg); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+<div class="main-layout">
+    <div class="text-container">
+        <p id="text-to-read">Buenas noches Señor, 
+gracias por este día tan feliz. 
+Bendice mis sueños y a mi familia. 
+Protegenos de todo mal. 
+Amén.</p>
+    </div>
+
+    <div class="progress-aside">
+        <div id="bar-fill"></div>
+        <div class="percent-badge" id="percent-label">0%</div>
+    </div>
+</div>
+
+<div class="footer-controls">
+    <div class="btn-group">
+        <button id="btn-start">🌙 Oración de la Noche</button>
+        <button id="btn-stop">🏁 Terminar</button>
+        <button id="btn-reload">🔄 Reintentar</button>
+    </div>
+    <div id="status">Presiona para despedir el día</div>
+</div>
+
+<script>
+    const btnStart = document.getElementById('btn-start');
+    const btnStop = document.getElementById('btn-stop');
+    const btnReload = document.getElementById('btn-reload');
+    const status = document.getElementById('status');
+    const fill = document.getElementById('bar-fill');
+    const label = document.getElementById('percent-label');
+    
+    const targetText = document.getElementById('text-to-read').innerText
+        .toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[.,;]/g, "");
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let currentScore = 0;
+    let audioCtx;
+
+    if (SpeechRecognition) {
+        const recognition = new SpeechRecognition();
+        recognition.lang = 'es-ES';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        btnStart.onclick = () => {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            recognition.start();
+            btnStart.style.display = "none";
+            btnStop.style.display = "block";
+            status.innerText = "🎤 Escuchando tu oración de la noche...";
+        };
+
+        btnStop.onclick = () => {
+            recognition.stop();
+            btnStop.style.display = "none";
+            btnReload.style.display = "block";
+            
+            if (currentScore >= 90) {
+                celebrar();
+            } else {
+                fracaso();
+            }
+        };
+
+        btnReload.onclick = () => {
+            location.reload();
+        };
+
+        recognition.onresult = (event) => {
+            let transcript = "";
+            for (let i = 0; i < event.results.length; i++) {
+                transcript += event.results[i][0].transcript + " ";
+            }
+            currentScore = calculateScore(transcript);
+            updateUI(currentScore);
+        };
+    }
+
+    function calculateScore(spoken) {
+        const cleanSpoken = spoken.toLowerCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .replace(/[.,;]/g, "");
+            
+        const words = targetText.split(/\s+/).filter(w => w.length > 1);
+        let matches = 0;
+        words.forEach(word => {
+            if (cleanSpoken.includes(word)) matches++;
+        });
+        return Math.round((matches / words.length) * 100);
+    }
+
+    function updateUI(score) {
+        const safeScore = score > 100 ? 100 : score;
+        fill.style.height = safeScore + "%";
+        label.innerText = safeScore + "%";
+        
+        if (safeScore < 50) fill.style.backgroundColor = "#ef4444";
+        else if (safeScore < 90) fill.style.backgroundColor = "#f59e0b";
+        else fill.style.backgroundColor = "#38bdf8"; /* Azul brillante al ganar */
+    }
+
+    function celebrar() {
+        status.innerText = "¡Que descanses! Amén. ✨😴";
+        for(let i=0; i<15; i++) {
+            // Tonos un poco más suaves e idílicos para la noche
+            setTimeout(() => playTone(440, 0.15, 0.08), i * 100);
+        }
+        lanzarConfeti();
+    }
+
+    function fracaso() {
+        status.innerText = "Vamos a intentarlo una vez más antes de dormir.";
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine'; // Menos agresivo para la noche
+        osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 1.2);
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.2);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 1.2);
+    }
+
+    function playTone(freq, duration, vol) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq + Math.random()*100, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + duration);
+    }
+
+    function lanzarConfeti() {
+        for (let i = 0; i < 20; i++) {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.innerText = ['🌙', '⭐', '✨', '💤', '🧸'][Math.floor(Math.random()*5)];
+            confetti.style.left = Math.random() * 95 + '%';
+            confetti.style.top = '-50px';
+            document.body.appendChild(confetti);
+            setTimeout(() => confetti.remove(), 3000);
+        }
+    }
+</script>
+</body>
+</html>
